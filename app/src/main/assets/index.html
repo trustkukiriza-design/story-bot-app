@@ -1,0 +1,37 @@
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{font:16px system-ui;margin:16px}input,button{font:inherit;padding:12px;width:100%;box-sizing:border-box;margin:4px 0}td{padding:6px 4px;border-top:1px solid #ccc}</style>
+<p><a href="https://github.com/settings/personal-access-tokens/new">Create a GitHub token</a> for the story-bot-app repo only, with Contents: read and Actions: read and write.</p>
+<input id="t" type="password" placeholder="Paste token (saved on this phone)">
+<button onclick="load()">Refresh earnings and videos</button>
+<button onclick="run()">Make a story now</button>
+<div id="o"></div>
+<script>
+const R = "https://api.github.com/repos/trustkukiriza-design/story-bot-app";
+const $ = id => document.getElementById(id);
+const show = m => $("o").textContent = m;
+$("t").value = localStorage.t || "";
+function api(p, o = {}) {
+  localStorage.t = $("t").value.trim();
+  return fetch(R + p, {...o, cache: "no-store", headers: {Authorization: "Bearer " + localStorage.t, Accept: "application/vnd.github.raw+json"}});
+}
+const esc = s => String(s).replace(/[&<>]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;"}[c]));
+async function load() {
+  try {
+    const r = await api("/contents/state.json");
+    if (!r.ok) return show(r.status == 404 ? "No videos yet." : "GitHub error " + r.status);
+    const s = await r.json();
+    const money = Object.values(s.earnings).reduce((a, b) => a + b, 0);
+    const rows = s.videos.sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 30)
+      .map(v => "<tr><td>" + esc(v.title) + "<td>" + (v.views ?? "-")).join("");
+    $("o").innerHTML = "<p>Earnings: " + (s.revenue_ok ? "$" + money.toFixed(2) : "not available yet") +
+      "<br>Videos: " + s.videos.length + "</p><table><tr><th>Title<th>Views" + rows + "</table>";
+  } catch (e) { show("Could not load: " + e.message); }
+}
+async function run() {
+  try {
+    const r = await api("/actions/workflows/story-bot.yml/dispatches", {method: "POST", body: JSON.stringify({ref: "main"})});
+    show(r.status == 204 ? "Started. Check back in a few minutes." : r.status == 404 ? "Add story-bot.yml to the repo first, and check the token." : "GitHub error " + r.status);
+  } catch (e) { show("Could not start: " + e.message); }
+}
+if ($("t").value) load();
+</script>
