@@ -36,7 +36,11 @@ def write_story(videos):
     else:
         theme = random.choice(THEMES)
     prompt = f"Write an original {theme} story of 110-140 words for a narrated vertical video. Do not repeat these: {[v['title'] for v in videos[-40:]]}. Reply as JSON with keys title (under 90 characters), description, narration."
-    r = requests.post("https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent", headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, json={"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"responseMimeType": "application/json"}}, timeout=120)
+    for i in range(6):
+        model = ("gemini-flash-latest", "gemini-flash-lite-latest")[i % 2]
+        r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, json={"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"responseMimeType": "application/json"}}, timeout=120)
+        if r.status_code not in (429, 500, 503): break
+        time.sleep(20)
     r.raise_for_status()
     return theme, json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])
 
